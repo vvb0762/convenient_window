@@ -80,6 +80,9 @@ describe("normalizeSettings", () => {
       actionCooldownMs: settings.actionCooldownMs,
       pausedApps: settings.pausedApps,
       stripSize: settings.edgeHide.stripSize,
+      expandPosition: settings.edgeHide.expandPosition,
+      triggerLengthPercent: settings.edgeHide.triggerLengthPercent,
+      fullyHideStrip: settings.edgeHide.fullyHideStrip,
       edgeHidePreviewEnabled: settings.edgeHide.showPreview,
       showRestoreHint: settings.edgeHide.showRestoreHint,
       keepExpandedWhenForeground: settings.edgeHide.keepExpandedWhenForeground,
@@ -282,6 +285,9 @@ describe("normalizeSettings", () => {
         showRestoreHint: false,
         keepExpandedWhenForeground: false,
         stripSize: 999,
+        expandPosition: "center",
+        triggerLengthPercent: 5,
+        fullyHideStrip: true,
         triggerDistance: 0,
         triggerRatio: 999,
         edges: ["left", "left", "invalid" as never]
@@ -293,6 +299,9 @@ describe("normalizeSettings", () => {
     expect(settings.pollIntervalMs).toBe(defaultSettings.pollIntervalMs);
     expect(settings.pausedApps).toEqual(["explorer.exe"]);
     expect(settings.edgeHide.stripSize).toBe(64);
+    expect(settings.edgeHide.expandPosition).toBe("center");
+    expect(settings.edgeHide.triggerLengthPercent).toBe(10);
+    expect(settings.edgeHide.fullyHideStrip).toBe(true);
     expect(settings.edgeHide.showPreview).toBe(false);
     expect(settings.edgeHide.showRestoreHint).toBe(false);
     expect(settings.edgeHide.keepExpandedWhenForeground).toBe(false);

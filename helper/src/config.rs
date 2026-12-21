@@ -168,6 +168,8 @@ impl AppConfig {
         }
 
         self.edge_hide.strip_size = self.edge_hide.strip_size.clamp(4, 64);
+        self.edge_hide.trigger_length_percent =
+            self.edge_hide.trigger_length_percent.clamp(10, 100);
         self.edge_hide.animation_duration_ms = self.edge_hide.animation_duration_ms.clamp(80, 800);
         self.edge_hide.top_trigger_distance = self.edge_hide.top_trigger_distance.clamp(8, 128);
         self.edge_hide.top_hover_delay_ms = self.edge_hide.top_hover_delay_ms.clamp(200, 2000);
@@ -823,6 +825,12 @@ pub struct EdgeHideConfig {
     pub monitor_profiles: Vec<EdgeHideMonitorProfile>,
     #[serde(default = "default_strip_size")]
     pub strip_size: i32,
+    #[serde(default)]
+    pub expand_position: ExpandPosition,
+    #[serde(default = "default_trigger_length_percent")]
+    pub trigger_length_percent: i32,
+    #[serde(default)]
+    pub fully_hide_strip: bool,
     #[serde(default = "default_trigger_distance")]
     pub trigger_distance: i32,
     #[serde(default = "default_true")]
@@ -853,6 +861,9 @@ impl Default for EdgeHideConfig {
             edges: default_edges(),
             monitor_profiles: Vec::new(),
             strip_size: default_strip_size(),
+            expand_position: ExpandPosition::default(),
+            trigger_length_percent: default_trigger_length_percent(),
+            fully_hide_strip: false,
             trigger_distance: default_trigger_distance(),
             distance_trigger_enabled: true,
             ratio_trigger_enabled: true,
@@ -879,6 +890,15 @@ pub enum Edge {
     Top,
     Right,
     Bottom,
+}
+
+/// Where a collapsed window reappears when its edge strip is triggered.
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum ExpandPosition {
+    #[default]
+    Edge,
+    Center,
 }
 
 fn default_drag_modifiers() -> Vec<ModifierKey> {
@@ -939,6 +959,10 @@ fn default_action_cooldown_ms() -> u64 {
 
 fn default_strip_size() -> i32 {
     16
+}
+
+fn default_trigger_length_percent() -> i32 {
+    100
 }
 
 fn default_trigger_distance() -> i32 {
@@ -1364,6 +1388,9 @@ mod tests {
             "actionCooldownMs": config.action_cooldown_ms,
             "pausedApps": config.paused_apps,
             "stripSize": config.edge_hide.strip_size,
+            "expandPosition": config.edge_hide.expand_position,
+            "triggerLengthPercent": config.edge_hide.trigger_length_percent,
+            "fullyHideStrip": config.edge_hide.fully_hide_strip,
             "edgeHidePreviewEnabled": config.edge_hide.show_preview,
             "showRestoreHint": config.edge_hide.show_restore_hint,
             "keepExpandedWhenForeground": config.edge_hide.keep_expanded_when_foreground,

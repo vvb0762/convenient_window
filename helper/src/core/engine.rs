@@ -1,4 +1,4 @@
-use crate::config::{ActionKind, AppConfig, HotzoneId, HotzoneSetting, TriggerKind};
+use crate::config::{ActionKind, AppConfig, ExpandPosition, HotzoneId, HotzoneSetting, TriggerKind};
 use crate::config::{GestureMode, GestureTriggerButton, MouseButton};
 use crate::core::actions::ActionDispatcher;
 use crate::core::edge_hide::{
@@ -453,6 +453,9 @@ impl Engine {
                                     context_menu_dismissed: input
                                         .context_menu_dismissed_since(previous_input),
                                     suppress_foreground_restore,
+                                    escape_pressed: input.escape_down
+                                        && !previous_input.escape_down,
+                                    left_clicked: input.left_clicked_since(previous_input),
                                 },
                                 &mut edge_hide_live_states,
                             );
@@ -483,7 +486,7 @@ impl Engine {
                             }
                         }
                         let strip_hints = if config.edge_hide.show_restore_hint {
-                            edge_hide.collapsed_strips_with_live_state(monitors, |handle, _| {
+                            edge_hide.collapsed_strips_with_live_state(monitors, &config.edge_hide, |handle, _| {
                                 cached_edge_hide_live_state(&mut edge_hide_live_states, handle)
                             })
                         } else {
@@ -555,7 +558,11 @@ impl Engine {
                     self.restore_edge_hide_if_needed(
                         &mut edge_hide,
                         &cached_monitors,
-                        config.edge_hide.strip_size,
+                        if config.edge_hide.fully_hide_strip {
+                            0
+                        } else {
+                            config.edge_hide.strip_size
+                        },
                     );
                 }
             }
@@ -683,7 +690,11 @@ impl Engine {
             self.restore_edge_hide_if_needed(
                 &mut edge_hide,
                 &cached_monitors,
-                config.edge_hide.strip_size,
+                if config.edge_hide.fully_hide_strip {
+                    0
+                } else {
+                    config.edge_hide.strip_size
+                },
             );
         }
         if edge_hide.has_restore_work() {
@@ -1073,10 +1084,16 @@ impl Engine {
                 |handle, _| cached_edge_hide_live_state(live_states, handle),
             )
         }) {
+            let animation_duration = if config.edge_hide.expand_position == ExpandPosition::Center
+            {
+                Duration::from_millis(config.edge_hide.animation_duration_ms.max(240))
+            } else {
+                Duration::from_millis(config.edge_hide.animation_duration_ms)
+            };
             match execute_edge_hide_command(
                 command,
                 config.edge_hide.animation_enabled,
-                Duration::from_millis(config.edge_hide.animation_duration_ms),
+                animation_duration,
             ) {
                 Ok((kind, rect)) => {
                     let handle = edge_hide_command_handle(command);
@@ -2635,7 +2652,7 @@ mod tests {
         controller.command_succeeded(command, edge_hide_live_state(handle), now);
         let strips = |controller: &EdgeHideController| {
             let mut states = HashMap::new();
-            controller.collapsed_strips_with_live_state(&monitors, |handle, _| {
+            controller.collapsed_strips_with_live_state(&monitors, &EdgeHideConfig::default(), |handle, _| {
                 cached_edge_hide_live_state(&mut states, handle)
             })
         };

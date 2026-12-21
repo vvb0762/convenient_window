@@ -14,6 +14,9 @@
     ],
     "edgeHide": {
       "stripSize": 999,
+      "expandPosition": "center",
+      "triggerLengthPercent": 5,
+      "fullyHideStrip": true,
       "triggerDistance": 0,
       "triggerRatio": 999,
       "collapseDelayMs": 99999,
@@ -68,6 +71,9 @@
       "explorer.exe"
     ],
     "stripSize": 64,
+    "expandPosition": "center",
+    "triggerLengthPercent": 10,
+    "fullyHideStrip": true,
     "edgeHidePreviewEnabled": true,
     "showRestoreHint": true,
     "keepExpandedWhenForeground": false,

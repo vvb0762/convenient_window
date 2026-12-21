@@ -85,6 +85,9 @@ export const defaultSettings: AppSettings = {
     edges: ["left", "top", "right", "bottom"],
     monitorProfiles: [],
     stripSize: 16,
+    expandPosition: "edge",
+    triggerLengthPercent: 100,
+    fullyHideStrip: false,
     triggerDistance: 16,
     distanceTriggerEnabled: true,
     ratioTriggerEnabled: true,
@@ -194,6 +197,17 @@ export function normalizeSettings(stored: Partial<AppSettings> | null | undefine
       edges: edgeList(edgeHide?.edges),
       monitorProfiles: normalizeEdgeHideProfiles(edgeHide?.monitorProfiles),
       stripSize: integerInRange(edgeHide?.stripSize, defaultSettings.edgeHide.stripSize, 4, 64),
+      expandPosition: edgeHide?.expandPosition === "center" ? "center" : "edge",
+      triggerLengthPercent: integerInRange(
+        edgeHide?.triggerLengthPercent,
+        defaultSettings.edgeHide.triggerLengthPercent,
+        10,
+        100
+      ),
+      fullyHideStrip: booleanValue(
+        edgeHide?.fullyHideStrip,
+        defaultSettings.edgeHide.fullyHideStrip
+      ),
       triggerDistance: integerInRange(
         edgeHide?.triggerDistance,
         defaultSettings.edgeHide.triggerDistance,

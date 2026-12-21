@@ -100,7 +100,8 @@ function copySettings(value: unknown, version: number, strict: boolean): AppSett
       enabled: bool, animationEnabled: bool, animationDurationMs: num, topTriggerDistance: num,
       topHoverDelayMs: num, showPreview: bool, showRestoreHint: bool, keepExpandedWhenForeground: bool,
       edges, monitorProfiles: list(obj({ monitorId: text, edges }, 'monitorId', 'edges'), 'monitorId'),
-      stripSize: num, triggerDistance: num, distanceTriggerEnabled: bool, ratioTriggerEnabled: bool,
+      stripSize: num, expandPosition: oneOf('edge', 'center'), triggerLengthPercent: num,
+      fullyHideStrip: bool, triggerDistance: num, distanceTriggerEnabled: bool, ratioTriggerEnabled: bool,
       triggerRatio: num, collapseDelayMs: num, restoreDelayMs: num, excludedApps: apps,
     }),
     floatingStash: obj(Object.fromEntries(Object.entries(floatingDefaults).map(([key, initial]) =>

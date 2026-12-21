@@ -164,6 +164,9 @@ export interface EdgeHideSettings {
   edges: Edge[];
   monitorProfiles: EdgeHideMonitorProfile[];
   stripSize: number;
+  expandPosition: "edge" | "center";
+  triggerLengthPercent: number;
+  fullyHideStrip: boolean;
   triggerDistance: number;
   distanceTriggerEnabled: boolean;
   ratioTriggerEnabled: boolean;
