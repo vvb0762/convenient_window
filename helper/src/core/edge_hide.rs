@@ -1306,8 +1306,12 @@ impl EdgeHideController {
                 ..
             }) if *pending_edge == edge && rects_roughly_equal(*observed_rect, window.rect) => {
                 if now.duration_since(*since) >= Duration::from_millis(config.collapse_delay_ms) {
-                    let hidden_rect =
-                        hidden_rect_for(*restore_rect, monitor.work_area, edge, effective_strip_size(config));
+                    let hidden_rect = hidden_rect_for(
+                        *restore_rect,
+                        monitor.work_area,
+                        edge,
+                        effective_strip_size(config),
+                    );
                     self.states.insert(
                         window.handle,
                         EdgeHideState::Collapsing {
@@ -1424,8 +1428,7 @@ impl EdgeHideController {
             if !active_collapsed.contains(handle) {
                 continue;
             }
-            let Some(monitor) = exposed_monitor_for_restore(*restore_rect, *edge, monitors)
-            else {
+            let Some(monitor) = exposed_monitor_for_restore(*restore_rect, *edge, monitors) else {
                 continue;
             };
             let zone = trigger_rect(*hidden_rect, monitor.work_area, *edge, config);
@@ -1604,8 +1607,7 @@ impl EdgeHideController {
                     let center_display = dock_rects
                         .get(handle)
                         .is_some_and(|dock| dock != restore_rect);
-                    if !center_display
-                        || foreground.is_some_and(|window| window.handle == *handle)
+                    if !center_display || foreground.is_some_and(|window| window.handle == *handle)
                     {
                         // Keyboard activation (Alt+Tab) is intentional use,
                         // not an accidental hover trigger.
@@ -1647,7 +1649,11 @@ impl EdgeHideController {
         });
 
         let (handle, edge, display_rect, hidden_rect, original_topmost) = target?;
-        let dock_rect = self.dock_rects.get(&handle).copied().unwrap_or(display_rect);
+        let dock_rect = self
+            .dock_rects
+            .get(&handle)
+            .copied()
+            .unwrap_or(display_rect);
         self.states.insert(
             handle,
             EdgeHideState::Collapsing {
@@ -1707,7 +1713,11 @@ impl EdgeHideController {
                 } => {
                     // Center mode: cleanup returns to the dock rect, not the
                     // centered display rect.
-                    let rect = self.dock_rects.get(&handle).copied().unwrap_or(restore_rect);
+                    let rect = self
+                        .dock_rects
+                        .get(&handle)
+                        .copied()
+                        .unwrap_or(restore_rect);
                     self.restore_queue.push_back(EdgeHideCommand::Restore {
                         handle,
                         rect,
@@ -2688,17 +2698,37 @@ mod tests {
     #[test]
     fn trigger_length_shortens_symmetrically_with_minimum() {
         let work = monitor().work_area;
-        let hidden = Rect { left: -592, top: 120, right: 8, bottom: 700 };
-        let mut config = EdgeHideConfig { strip_size: 8, trigger_length_percent: 20, ..Default::default() };
+        let hidden = Rect {
+            left: -592,
+            top: 120,
+            right: 8,
+            bottom: 700,
+        };
+        let mut config = EdgeHideConfig {
+            strip_size: 8,
+            trigger_length_percent: 20,
+            ..Default::default()
+        };
         let zone = trigger_rect(hidden, work, Edge::Left, &config);
-        assert_eq!((zone.left, zone.right, zone.top, zone.bottom), (0, 8, 352, 468));
+        assert_eq!(
+            (zone.left, zone.right, zone.top, zone.bottom),
+            (0, 8, 352, 468)
+        );
         config.trigger_length_percent = 10;
-        let small = Rect { left: -192, top: 100, right: 8, bottom: 200 };
+        let small = Rect {
+            left: -192,
+            top: 100,
+            right: 8,
+            bottom: 200,
+        };
         let zone = trigger_rect(small, work, Edge::Left, &config);
         assert_eq!(zone.height(), MIN_TRIGGER_LENGTH);
         assert_eq!((zone.top, zone.bottom), (130, 170));
         config.trigger_length_percent = 100;
-        assert_eq!(trigger_rect(hidden, work, Edge::Left, &config), strip_rect(hidden, work));
+        assert_eq!(
+            trigger_rect(hidden, work, Edge::Left, &config),
+            strip_rect(hidden, work)
+        );
     }
 
     #[test]
@@ -2711,19 +2741,41 @@ mod tests {
             collapse_delay_ms: 0,
             ..Default::default()
         };
-        let dock = Rect { left: 0, top: 120, right: 600, bottom: 700 };
-        let hidden = hidden_rect_for(dock, monitors[0].work_area, Edge::Left, effective_strip_size(&config));
+        let dock = Rect {
+            left: 0,
+            top: 120,
+            right: 600,
+            bottom: 700,
+        };
+        let hidden = hidden_rect_for(
+            dock,
+            monitors[0].work_area,
+            Edge::Left,
+            effective_strip_size(&config),
+        );
         assert_eq!(hidden.right, 0);
         let mut controller = EdgeHideController::new();
-        controller.states.insert(WindowHandle(42), EdgeHideState::Collapsed {
-            edge: Edge::Left, restore_rect: dock, hidden_rect: hidden,
-            original_topmost: false, was_foreground: false,
-        });
+        controller.states.insert(
+            WindowHandle(42),
+            EdgeHideState::Collapsed {
+                edge: Edge::Left,
+                restore_rect: dock,
+                hidden_rect: hidden,
+                original_topmost: false,
+                was_foreground: false,
+            },
+        );
         assert!(controller
-            .collapsed_strips_with_live_state(&monitors, &config, |_, h| EdgeHideLiveState::Visible(h))
+            .collapsed_strips_with_live_state(
+                &monitors,
+                &config,
+                |_, h| EdgeHideLiveState::Visible(h)
+            )
             .is_empty());
         let start = Instant::now();
-        assert!(controller.tick(start, &config, Point { x: 12, y: 400 }, &monitors, None).is_none());
+        assert!(controller
+            .tick(start, &config, Point { x: 12, y: 400 }, &monitors, None)
+            .is_none());
         assert!(matches!(
             controller.tick(start, &config, Point { x: 4, y: 400 }, &monitors, None),
             Some(EdgeHideCommand::Restore { rect, .. }) if rect == dock
@@ -2746,12 +2798,23 @@ mod tests {
         let command = controller
             .tick(start, &config, Point { x: 4, y: 400 }, &monitors, None)
             .expect("strip hover expands");
-        let centered = Rect { left: 660, top: 230, right: 1260, bottom: 810 };
+        let centered = Rect {
+            left: 660,
+            top: 230,
+            right: 1260,
+            bottom: 810,
+        };
         assert!(matches!(command, EdgeHideCommand::Restore { rect, .. } if rect == centered));
         controller.command_succeeded(command, EdgeHideLiveState::Visible(centered), start);
         let outside = Point { x: 100, y: 100 };
         assert!(controller
-            .tick(start + Duration::from_millis(100), &config, outside, &monitors, None)
+            .tick(
+                start + Duration::from_millis(100),
+                &config,
+                outside,
+                &monitors,
+                None
+            )
             .is_none());
         assert!(matches!(
             controller.tick(start + Duration::from_millis(2700), &config, outside, &monitors, None),
@@ -2770,18 +2833,39 @@ mod tests {
         };
         let mut controller = EdgeHideController::new();
         for (handle, top) in [(WindowHandle(1), 100), (WindowHandle(2), 300)] {
-            controller.states.insert(handle, EdgeHideState::Collapsed {
-                edge: Edge::Left,
-                restore_rect: Rect { left: 0, top, right: 600, bottom: top + 400 },
-                hidden_rect: Rect { left: -592, top, right: 8, bottom: top + 400 },
-                original_topmost: false,
-                was_foreground: false,
-            });
+            controller.states.insert(
+                handle,
+                EdgeHideState::Collapsed {
+                    edge: Edge::Left,
+                    restore_rect: Rect {
+                        left: 0,
+                        top,
+                        right: 600,
+                        bottom: top + 400,
+                    },
+                    hidden_rect: Rect {
+                        left: -592,
+                        top,
+                        right: 8,
+                        bottom: top + 400,
+                    },
+                    original_topmost: false,
+                    was_foreground: false,
+                },
+            );
         }
         let command = controller
-            .tick(Instant::now(), &config, Point { x: 4, y: 460 }, &monitors, None)
+            .tick(
+                Instant::now(),
+                &config,
+                Point { x: 4, y: 460 },
+                &monitors,
+                None,
+            )
             .expect("overlap triggers one window");
-        assert!(matches!(command, EdgeHideCommand::Restore { handle, .. } if handle == WindowHandle(2)));
+        assert!(
+            matches!(command, EdgeHideCommand::Restore { handle, .. } if handle == WindowHandle(2))
+        );
     }
 
     #[test]
@@ -4562,9 +4646,11 @@ mod tests {
         );
         assert_eq!(
             controller
-                .collapsed_strips_with_live_state(&[monitor()], &EdgeHideConfig::default(), |_, hidden| {
-                    EdgeHideLiveState::Visible(hidden)
-                })
+                .collapsed_strips_with_live_state(
+                    &[monitor()],
+                    &EdgeHideConfig::default(),
+                    |_, hidden| { EdgeHideLiveState::Visible(hidden) }
+                )
                 .len(),
             1
         );
@@ -4572,9 +4658,11 @@ mod tests {
         controller.prune_invalid_windows(|_| false);
 
         assert!(controller
-            .collapsed_strips_with_live_state(&[monitor()], &EdgeHideConfig::default(), |_, hidden| {
-                EdgeHideLiveState::Visible(hidden)
-            })
+            .collapsed_strips_with_live_state(
+                &[monitor()],
+                &EdgeHideConfig::default(),
+                |_, hidden| { EdgeHideLiveState::Visible(hidden) }
+            )
             .is_empty());
     }
 
@@ -4669,9 +4757,11 @@ mod tests {
         );
 
         assert!(controller
-            .collapsed_strips_with_live_state(&[monitor()], &EdgeHideConfig::default(), |_, hidden| {
-                EdgeHideLiveState::Visible(hidden)
-            })
+            .collapsed_strips_with_live_state(
+                &[monitor()],
+                &EdgeHideConfig::default(),
+                |_, hidden| { EdgeHideLiveState::Visible(hidden) }
+            )
             .is_empty());
     }
 
@@ -4729,9 +4819,11 @@ mod tests {
             })
         );
         assert!(controller
-            .collapsed_strips_with_live_state(&adjacent_monitors, &EdgeHideConfig::default(), |_, _| {
-                EdgeHideLiveState::Visible(hidden)
-            })
+            .collapsed_strips_with_live_state(
+                &adjacent_monitors,
+                &EdgeHideConfig::default(),
+                |_, _| { EdgeHideLiveState::Visible(hidden) }
+            )
             .is_empty());
     }
 
@@ -4791,7 +4883,9 @@ mod tests {
         );
 
         assert!(controller
-            .collapsed_strips_with_live_state(&[monitor()], &EdgeHideConfig::default(), |_, _| EdgeHideLiveState::Minimized)
+            .collapsed_strips_with_live_state(&[monitor()], &EdgeHideConfig::default(), |_, _| {
+                EdgeHideLiveState::Minimized
+            })
             .is_empty());
     }
 
@@ -4920,9 +5014,11 @@ mod tests {
 
         assert_eq!(
             controller
-                .collapsed_strips_with_live_state(&[monitor()], &EdgeHideConfig::default(), |_, _| {
-                    EdgeHideLiveState::Visible(relocated_hidden)
-                })
+                .collapsed_strips_with_live_state(
+                    &[monitor()],
+                    &EdgeHideConfig::default(),
+                    |_, _| { EdgeHideLiveState::Visible(relocated_hidden) }
+                )
                 .len(),
             1
         );
@@ -4981,9 +5077,11 @@ mod tests {
         ));
         assert_eq!(
             controller
-                .collapsed_strips_with_live_state(&[monitor()], &EdgeHideConfig::default(), |_, _| {
-                    EdgeHideLiveState::Visible(relocated_hidden)
-                })
+                .collapsed_strips_with_live_state(
+                    &[monitor()],
+                    &EdgeHideConfig::default(),
+                    |_, _| { EdgeHideLiveState::Visible(relocated_hidden) }
+                )
                 .len(),
             1
         );
@@ -5599,9 +5697,11 @@ mod tests {
         );
         assert_eq!(
             controller
-                .collapsed_strips_with_live_state(&[monitor()], &EdgeHideConfig::default(), |_, hidden| {
-                    EdgeHideLiveState::Visible(hidden)
-                })
+                .collapsed_strips_with_live_state(
+                    &[monitor()],
+                    &EdgeHideConfig::default(),
+                    |_, hidden| { EdgeHideLiveState::Visible(hidden) }
+                )
                 .len(),
             1
         );
@@ -5717,18 +5817,22 @@ mod tests {
             )
             .expect("collapse command");
         assert!(controller
-            .collapsed_strips_with_live_state(&[monitor()], &EdgeHideConfig::default(), |_, hidden| {
-                EdgeHideLiveState::Visible(hidden)
-            })
+            .collapsed_strips_with_live_state(
+                &[monitor()],
+                &EdgeHideConfig::default(),
+                |_, hidden| { EdgeHideLiveState::Visible(hidden) }
+            )
             .is_empty());
 
         let failed_at = start + Duration::from_millis(2);
         controller.command_failed(command, failed_at);
 
         assert!(controller
-            .collapsed_strips_with_live_state(&[monitor()], &EdgeHideConfig::default(), |_, hidden| {
-                EdgeHideLiveState::Visible(hidden)
-            })
+            .collapsed_strips_with_live_state(
+                &[monitor()],
+                &EdgeHideConfig::default(),
+                |_, hidden| { EdgeHideLiveState::Visible(hidden) }
+            )
             .is_empty());
         assert!(matches!(
             controller.states.get(&visible.handle),
@@ -5827,9 +5931,11 @@ mod tests {
             Some(EdgeHideState::CleaningUp { .. })
         ));
         assert!(controller
-            .collapsed_strips_with_live_state(&[monitor()], &EdgeHideConfig::default(), |_, hidden| {
-                EdgeHideLiveState::Visible(hidden)
-            })
+            .collapsed_strips_with_live_state(
+                &[monitor()],
+                &EdgeHideConfig::default(),
+                |_, hidden| { EdgeHideLiveState::Visible(hidden) }
+            )
             .is_empty());
 
         let failed_at = start + Duration::from_millis(2);
@@ -5900,9 +6006,11 @@ mod tests {
             Some(EdgeHideState::Collapsing { .. })
         ));
         assert!(controller
-            .collapsed_strips_with_live_state(&[monitor()], &EdgeHideConfig::default(), |_, hidden| {
-                EdgeHideLiveState::Visible(hidden)
-            })
+            .collapsed_strips_with_live_state(
+                &[monitor()],
+                &EdgeHideConfig::default(),
+                |_, hidden| { EdgeHideLiveState::Visible(hidden) }
+            )
             .is_empty());
 
         let cleanup = controller
@@ -5929,9 +6037,11 @@ mod tests {
             Some(EdgeHideState::CleaningUp { .. })
         ));
         assert!(controller
-            .collapsed_strips_with_live_state(&[monitor()], &EdgeHideConfig::default(), |_, hidden| {
-                EdgeHideLiveState::Visible(hidden)
-            })
+            .collapsed_strips_with_live_state(
+                &[monitor()],
+                &EdgeHideConfig::default(),
+                |_, hidden| { EdgeHideLiveState::Visible(hidden) }
+            )
             .is_empty());
 
         controller.command_succeeded(
@@ -5991,9 +6101,11 @@ mod tests {
         ));
         assert_eq!(
             controller
-                .collapsed_strips_with_live_state(&[monitor()], &EdgeHideConfig::default(), |_, hidden| {
-                    EdgeHideLiveState::Visible(hidden)
-                })
+                .collapsed_strips_with_live_state(
+                    &[monitor()],
+                    &EdgeHideConfig::default(),
+                    |_, hidden| { EdgeHideLiveState::Visible(hidden) }
+                )
                 .len(),
             0
         );
@@ -6015,9 +6127,11 @@ mod tests {
         );
         assert_eq!(
             controller
-                .collapsed_strips_with_live_state(&[monitor()], &EdgeHideConfig::default(), |_, hidden| {
-                    EdgeHideLiveState::Visible(hidden)
-                })
+                .collapsed_strips_with_live_state(
+                    &[monitor()],
+                    &EdgeHideConfig::default(),
+                    |_, hidden| { EdgeHideLiveState::Visible(hidden) }
+                )
                 .len(),
             1
         );
@@ -6084,9 +6198,11 @@ mod tests {
         ));
         assert_eq!(
             controller
-                .collapsed_strips_with_live_state(&[monitor()], &EdgeHideConfig::default(), |_, _| {
-                    EdgeHideLiveState::Visible(hidden_rect)
-                })
+                .collapsed_strips_with_live_state(
+                    &[monitor()],
+                    &EdgeHideConfig::default(),
+                    |_, _| { EdgeHideLiveState::Visible(hidden_rect) }
+                )
                 .len(),
             1
         );
@@ -6209,9 +6325,11 @@ mod tests {
 
         assert!(controller.states.is_empty());
         assert!(controller
-            .collapsed_strips_with_live_state(&[monitor()], &EdgeHideConfig::default(), |_, hidden| {
-                EdgeHideLiveState::Visible(hidden)
-            })
+            .collapsed_strips_with_live_state(
+                &[monitor()],
+                &EdgeHideConfig::default(),
+                |_, hidden| { EdgeHideLiveState::Visible(hidden) }
+            )
             .is_empty());
     }
 

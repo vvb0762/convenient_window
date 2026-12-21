@@ -1,4 +1,6 @@
-use crate::config::{ActionKind, AppConfig, ExpandPosition, HotzoneId, HotzoneSetting, TriggerKind};
+use crate::config::{
+    ActionKind, AppConfig, ExpandPosition, HotzoneId, HotzoneSetting, TriggerKind,
+};
 use crate::config::{GestureMode, GestureTriggerButton, MouseButton};
 use crate::core::actions::ActionDispatcher;
 use crate::core::edge_hide::{
@@ -486,9 +488,13 @@ impl Engine {
                             }
                         }
                         let strip_hints = if config.edge_hide.show_restore_hint {
-                            edge_hide.collapsed_strips_with_live_state(monitors, &config.edge_hide, |handle, _| {
-                                cached_edge_hide_live_state(&mut edge_hide_live_states, handle)
-                            })
+                            edge_hide.collapsed_strips_with_live_state(
+                                monitors,
+                                &config.edge_hide,
+                                |handle, _| {
+                                    cached_edge_hide_live_state(&mut edge_hide_live_states, handle)
+                                },
+                            )
                         } else {
                             Vec::new()
                         };
@@ -1084,8 +1090,7 @@ impl Engine {
                 |handle, _| cached_edge_hide_live_state(live_states, handle),
             )
         }) {
-            let animation_duration = if config.edge_hide.expand_position == ExpandPosition::Center
-            {
+            let animation_duration = if config.edge_hide.expand_position == ExpandPosition::Center {
                 Duration::from_millis(config.edge_hide.animation_duration_ms.max(240))
             } else {
                 Duration::from_millis(config.edge_hide.animation_duration_ms)
@@ -2652,9 +2657,11 @@ mod tests {
         controller.command_succeeded(command, edge_hide_live_state(handle), now);
         let strips = |controller: &EdgeHideController| {
             let mut states = HashMap::new();
-            controller.collapsed_strips_with_live_state(&monitors, &EdgeHideConfig::default(), |handle, _| {
-                cached_edge_hide_live_state(&mut states, handle)
-            })
+            controller.collapsed_strips_with_live_state(
+                &monitors,
+                &EdgeHideConfig::default(),
+                |handle, _| cached_edge_hide_live_state(&mut states, handle),
+            )
         };
         let step = |controller: &mut EdgeHideController, cursor, foreground| {
             let mut states = HashMap::new();
