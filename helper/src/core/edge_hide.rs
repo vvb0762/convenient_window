@@ -1950,6 +1950,10 @@ impl EdgeHideController {
     fn reconcile_for_restore(&mut self, monitors: &[Monitor], strip_size: i32) {
         let dock_rects = self.dock_rects.clone();
         for (handle, state) in self.states.iter_mut() {
+            let is_expanded = matches!(
+                state,
+                EdgeHideState::Expanded { .. } | EdgeHideState::Expanding { .. }
+            );
             let (edge, restore_rect, hidden_rect) = match state {
                 EdgeHideState::Collapsed {
                     edge,
@@ -1988,11 +1992,7 @@ impl EdgeHideController {
                 continue;
             };
             let adjusted_dock = restore_rect_for(dock_rect, monitor.work_area);
-            *restore_rect = if dock_rect != *restore_rect
-                && matches!(
-                    state,
-                    EdgeHideState::Expanded { .. } | EdgeHideState::Expanding { .. }
-                ) {
+            *restore_rect = if dock_rect != *restore_rect && is_expanded {
                 centered_rect(adjusted_dock, monitor.work_area)
             } else {
                 adjusted_dock
