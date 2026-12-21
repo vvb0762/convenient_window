@@ -2,6 +2,7 @@ param(
   [switch]$RequireTrustedSignature,
   [switch]$UsePinnedHelper,
   [switch]$SerialFrontend,
+  [switch]$PortableOnly,
   [string]$ArtifactsDir
 )
 
@@ -191,19 +192,23 @@ try {
       '--remap-path-prefix', "$rustupRoot=/toolchain"
     ) -join [char]31
   }
-  $exitCode = Invoke-Native @("npm", "--prefix", $desktopDir, "run", "tauri:build")
+  $tauriScript = if ($PortableOnly) { "tauri:binary" } else { "tauri:build" }
+  $exitCode = Invoke-Native @("npm", "--prefix", $desktopDir, "run", $tauriScript)
 } finally {
   $env:CARGO_ENCODED_RUSTFLAGS = $previousFlags
 }
-if ($exitCode -ne 0) { throw "Tauri NSIS build failed with exit code $exitCode" }
+if ($exitCode -ne 0) { throw "Tauri build failed with exit code $exitCode" }
 
 $releaseDir = Join-Path $tauriDir "target\release"
 $appExe = Join-Path $releaseDir "convenient-window.exe"
-$nsisInstaller = Get-ChildItem (Join-Path $releaseDir "bundle\nsis") -Filter "*.exe" -File |
-  Sort-Object LastWriteTime -Descending |
-  Select-Object -First 1
+$nsisInstaller = $null
+if (-not $PortableOnly) {
+  $nsisInstaller = Get-ChildItem (Join-Path $releaseDir "bundle\nsis") -Filter "*.exe" -File |
+    Sort-Object LastWriteTime -Descending |
+    Select-Object -First 1
+}
 if (-not (Test-Path $appExe)) { throw "Tauri executable is missing: $appExe" }
-if (-not $nsisInstaller) { throw "NSIS installer was not produced" }
+if (-not $PortableOnly -and -not $nsisInstaller) { throw "NSIS installer was not produced" }
 
 if (Test-Path -LiteralPath $artifactsDir) {
   $resolvedArtifacts = (Resolve-Path -LiteralPath $artifactsDir).Path
@@ -237,17 +242,20 @@ $portableZip = Join-Path $artifactsDir "convenient-window-$version-windows-x64-p
 # Keep the archive filename versioned for download identity, but use a stable
 # top-level directory so users can extract a new package over the old copy.
 Compress-Archive -Path $portableDir -DestinationPath $portableZip -CompressionLevel Optimal
-$installerCopy = Join-Path $artifactsDir "convenient-window-$version-windows-x64-setup.exe"
-Copy-Item -Force $nsisInstaller.FullName $installerCopy
+$installerCopy = $null
+if (-not $PortableOnly) {
+  $installerCopy = Join-Path $artifactsDir "convenient-window-$version-windows-x64-setup.exe"
+  Copy-Item -Force $nsisInstaller.FullName $installerCopy
+}
 
 if ($RequireTrustedSignature) {
   $signatureCommand = Get-Command Get-AuthenticodeSignature -ErrorAction SilentlyContinue
   if (-not $signatureCommand) { throw "Get-AuthenticodeSignature is required when -RequireTrustedSignature is set" }
   $signedBinaries = @(
     (Join-Path $portableDir "ConvenientWindow.exe"),
-    (Join-Path $portableDir "helper\magic-corners-helper.exe"),
-    $installerCopy
+    (Join-Path $portableDir "helper\magic-corners-helper.exe")
   )
+  if (-not $PortableOnly) { $signedBinaries += $installerCopy }
   foreach ($binary in $signedBinaries) {
     $signature = & $signatureCommand $binary
     if (-not $signature -or $signature.Status -ne [System.Management.Automation.SignatureStatus]::Valid) {
@@ -256,7 +264,8 @@ if ($RequireTrustedSignature) {
   }
 }
 
-$deliverables = @($installerCopy, $portableZip) | ForEach-Object {
+$deliverablePaths = if ($PortableOnly) { @($portableZip) } else { @($installerCopy, $portableZip) }
+$deliverables = @($deliverablePaths) | ForEach-Object {
   $file = Get-Item $_
   [ordered]@{
     name = $file.Name
