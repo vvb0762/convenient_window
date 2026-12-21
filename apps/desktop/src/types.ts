@@ -12,6 +12,7 @@ export type TriggerKind =
   | "hover"
   | "left-click"
   | "right-click"
+  | "middle-click"
   | "wheel-up"
   | "wheel-down"
   | "slide-forward"
@@ -156,6 +157,7 @@ export interface EdgeHideSettings {
   enabled: boolean;
   animationEnabled: boolean;
   animationDurationMs: number;
+  centerAnimationDurationMs: number;
   topTriggerDistance: number;
   topHoverDelayMs: number;
   showPreview: boolean;

@@ -1010,6 +1010,7 @@ impl Engine {
             let target = match trigger_action.trigger {
                 TriggerKind::LeftClick => input.left_click_targets[usize::from(modifiers & 15)],
                 TriggerKind::RightClick => input.right_click_targets[usize::from(modifiers & 15)],
+                TriggerKind::MiddleClick => input.middle_click_targets[usize::from(modifiers & 15)],
                 _ => None,
             };
             if let Err(error) = dispatcher.dispatch_for_window_with_modifiers(
@@ -1091,7 +1092,7 @@ impl Engine {
             )
         }) {
             let animation_duration = if config.edge_hide.expand_position == ExpandPosition::Center {
-                Duration::from_millis(config.edge_hide.animation_duration_ms.max(240))
+                Duration::from_millis(config.edge_hide.center_animation_duration_ms)
             } else {
                 Duration::from_millis(config.edge_hide.animation_duration_ms)
             };
@@ -1707,6 +1708,9 @@ fn trigger_modifier_mask(
             .unwrap_or(input.modifiers),
         TriggerKind::RightClick => input
             .right_click_modifier_mask_since(previous_input)
+            .unwrap_or(input.modifiers),
+        TriggerKind::MiddleClick => input
+            .middle_click_modifier_mask_since(previous_input)
             .unwrap_or(input.modifiers),
         TriggerKind::WheelUp | TriggerKind::WheelDown => input
             .wheel_modifier_mask_since(previous_input)

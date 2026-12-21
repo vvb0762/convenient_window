@@ -20,7 +20,8 @@
       "triggerDistance": 0,
       "triggerRatio": 999,
       "collapseDelayMs": 99999,
-      "restoreDelayMs": 99999
+      "restoreDelayMs": 99999,
+      "centerAnimationDurationMs": 9999
     },
     "mouseGestures": {
       "minDistance": 999,
@@ -110,6 +111,7 @@
       "kind": "edge",
       "thickness": 48,
       "lengthPercent": 100
-    }
+    },
+    "centerAnimationDurationMs": 800
   }
 }

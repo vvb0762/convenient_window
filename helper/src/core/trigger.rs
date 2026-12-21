@@ -100,6 +100,7 @@ impl HotzoneTriggerController {
             }
             TriggerKind::LeftClick => input.left_clicked_since(previous_input),
             TriggerKind::RightClick => input.right_clicked_since(previous_input),
+            TriggerKind::MiddleClick => input.middle_clicked_since(previous_input),
             TriggerKind::WheelUp => input.wheel_up_since(previous_input),
             TriggerKind::WheelDown => input.wheel_down_since(previous_input),
             TriggerKind::SlideForward => self.slide_accumulator >= 16,
@@ -359,6 +360,37 @@ mod tests {
             input(false, false, 120),
             delay,
             cooldown,
+        ));
+    }
+
+    #[test]
+    fn middle_click_triggers_only_on_middle_press() {
+        let start = Instant::now();
+        let mut controller = HotzoneTriggerController::new(start);
+        controller.observe(start, Some(HotzoneId::TopLeft));
+        let middle_down = InputState {
+            middle_down: true,
+            middle_click_count: 1,
+            ..Default::default()
+        };
+        // Left/right presses must not fire the middle-click trigger.
+        assert!(!controller.should_trigger(
+            start + Duration::from_millis(1),
+            HotzoneId::TopLeft,
+            TriggerKind::MiddleClick,
+            input(true, true, 0),
+            input(false, false, 0),
+            Duration::ZERO,
+            Duration::from_millis(100),
+        ));
+        assert!(controller.should_trigger(
+            start + Duration::from_millis(2),
+            HotzoneId::TopLeft,
+            TriggerKind::MiddleClick,
+            middle_down,
+            InputState::default(),
+            Duration::ZERO,
+            Duration::from_millis(100),
         ));
     }
 

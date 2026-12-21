@@ -66,7 +66,7 @@ function copyShape(value: unknown, rule: Rule, strict: boolean): unknown {
   return output;
 }
 
-const trigger = oneOf('hover', 'left-click', 'right-click', 'wheel-up', 'wheel-down', 'slide-forward', 'slide-backward');
+const trigger = oneOf('hover', 'left-click', 'right-click', 'middle-click', 'wheel-up', 'wheel-down', 'slide-forward', 'slide-backward');
 const modifiers = list(oneOf('ctrl', 'alt', 'shift', 'win'));
 const buttons = oneOf('left', 'right', 'middle', 'x1', 'x2');
 const edges = list(oneOf('left', 'top', 'right', 'bottom'));
@@ -97,7 +97,7 @@ function copySettings(value: unknown, version: number, strict: boolean): AppSett
     edgeSize: num, hoverDelayMs: num, pollIntervalMs: num, actionCooldownMs: num, pausedApps: apps,
     hotzones, monitorProfiles: list(obj({ monitorId: text, hotzones }, 'monitorId', 'hotzones'), 'monitorId'),
     edgeHide: obj({
-      enabled: bool, animationEnabled: bool, animationDurationMs: num, topTriggerDistance: num,
+      enabled: bool, animationEnabled: bool, animationDurationMs: num, centerAnimationDurationMs: num, topTriggerDistance: num,
       topHoverDelayMs: num, showPreview: bool, showRestoreHint: bool, keepExpandedWhenForeground: bool,
       edges, monitorProfiles: list(obj({ monitorId: text, edges }, 'monitorId', 'edges'), 'monitorId'),
       stripSize: num, expandPosition: oneOf('edge', 'center'), triggerLengthPercent: num,

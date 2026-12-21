@@ -364,12 +364,15 @@ pub struct InputState {
     pub modifiers: u8,
     pub left_click_count: u64,
     pub right_click_count: u64,
+    pub middle_click_count: u64,
     pub wheel_delta: i64,
     pub left_click_modifier_sequences: [u64; 16],
     pub right_click_modifier_sequences: [u64; 16],
+    pub middle_click_modifier_sequences: [u64; 16],
     pub wheel_modifier_sequences: [u64; 16],
     pub left_click_targets: [Option<WindowHandle>; 16],
     pub right_click_targets: [Option<WindowHandle>; 16],
+    pub middle_click_targets: [Option<WindowHandle>; 16],
 }
 
 #[derive(Clone, Debug)]
@@ -473,6 +476,11 @@ impl InputState {
             || (self.right_down && !previous.right_down)
     }
 
+    pub fn middle_clicked_since(&self, previous: Self) -> bool {
+        self.middle_click_count != previous.middle_click_count
+            || (self.middle_down && !previous.middle_down)
+    }
+
     pub fn context_menu_dismissed_since(&self, previous: Self) -> bool {
         self.left_clicked_since(previous)
             || (self.escape_down && !previous.escape_down)
@@ -501,6 +509,14 @@ impl InputState {
             &previous.right_click_modifier_sequences,
         )
         .or_else(|| (self.right_down && !previous.right_down).then_some(self.modifiers))
+    }
+
+    pub fn middle_click_modifier_mask_since(&self, previous: Self) -> Option<u8> {
+        latest_modifier_mask(
+            &self.middle_click_modifier_sequences,
+            &previous.middle_click_modifier_sequences,
+        )
+        .or_else(|| (self.middle_down && !previous.middle_down).then_some(self.modifiers))
     }
 
     pub fn wheel_modifier_mask_since(&self, previous: Self) -> Option<u8> {
@@ -572,16 +588,19 @@ mod tests {
         let previous = InputState {
             left_click_count: 10,
             right_click_count: 20,
+            middle_click_count: 30,
             ..Default::default()
         };
         let current = InputState {
             left_click_count: 11,
             right_click_count: 21,
+            middle_click_count: 31,
             ..Default::default()
         };
 
         assert!(current.left_clicked_since(previous));
         assert!(current.right_clicked_since(previous));
+        assert!(current.middle_clicked_since(previous));
         assert!(current.context_menu_dismissed_since(previous));
     }
 

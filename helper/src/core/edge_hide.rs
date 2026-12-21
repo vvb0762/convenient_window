@@ -192,7 +192,8 @@ impl EdgeHideController {
         self.released_top_intent = None;
         self.released_side_intent = None;
         let Some(window) = window.filter(|window| {
-            self.context_menu_guard != Some(window.handle) && is_candidate_window(window, config)
+            self.context_menu_guard != Some(window.handle)
+                && is_candidate_window(window, config, monitors)
         }) else {
             self.drag_intent = None;
             return None;
@@ -318,7 +319,7 @@ impl EdgeHideController {
         candidate.rect = intent.rect;
         candidate.maximized = false;
         candidate.arranged = false;
-        if !is_candidate_window(&candidate, config)
+        if !is_candidate_window(&candidate, config, monitors)
             || !edges_for_monitor(config, monitor).contains(&Edge::Top)
             || !is_edge_exposed_for_rect(monitor, Edge::Top, intent.rect, monitors)
             || (!window.maximized
@@ -621,7 +622,7 @@ impl EdgeHideController {
     ) -> Option<EdgeHideCommand> {
         let monitor = monitor_for_rect(restore_rect, monitors)?;
         if !config.enabled
-            || !is_candidate_window(window, config)
+            || !is_candidate_window(window, config, monitors)
             || !edges_for_monitor(config, monitor).contains(&edge)
             || !rects_roughly_equal(
                 restore_rect_for(restore_rect, monitor.work_area),
@@ -1213,12 +1214,18 @@ impl EdgeHideController {
             }
         }
 
+        // While the left button is held (for example dragging a Snipaste
+        // selection) or a capture overlay owns the foreground, touching a
+        // trigger strip must not pop a collapsed window over the drag.
+        let suppress_pointer_expansion =
+            input.left_button_down || foreground_is_overlay(foreground, monitors);
         if let Some(command) = self.handle_collapsed(
             cursor,
             config,
             monitors,
             foreground,
             !input.suppress_foreground_restore,
+            suppress_pointer_expansion,
             &active_collapsed,
             &mut window_state,
         ) {
@@ -1262,7 +1269,7 @@ impl EdgeHideController {
             return None;
         }
 
-        if !is_candidate_window(window, config) {
+        if !is_candidate_window(window, config, monitors) {
             self.states.remove(&window.handle);
             return None;
         }
@@ -1353,6 +1360,7 @@ impl EdgeHideController {
         monitors: &[Monitor],
         foreground: Option<&WindowInfo>,
         allow_foreground_restore: bool,
+        suppress_pointer_expansion: bool,
         active_collapsed: &[WindowHandle],
         window_state: &mut impl FnMut(WindowHandle, Rect) -> EdgeHideLiveState,
     ) -> Option<EdgeHideCommand> {
@@ -1412,7 +1420,23 @@ impl EdgeHideController {
 
         // Overlapping trigger zones: the zone whose center is nearest the
         // cursor wins, instead of whichever the hash map yields first.
+        // Pointer expansion is suppressed during drags / capture overlays;
+        // foreground activation (Alt+Tab) above still restores the window.
         let mut target = None;
+        if suppress_pointer_expansion {
+            let (handle, edge, dock_rect, hidden_rect, original_topmost) = activated?;
+            return Some(self.begin_expansion(
+                handle,
+                edge,
+                dock_rect,
+                hidden_rect,
+                original_topmost,
+                config,
+                monitors,
+                cursor,
+                false,
+            ));
+        }
         let mut target_distance = i64::MAX;
         for (handle, state) in &self.states {
             let EdgeHideState::Collapsed {
@@ -1450,7 +1474,36 @@ impl EdgeHideController {
             }
         }
 
+        let pointer_target = target.is_some_and(|(pointer_target, ..)| {
+            activated.is_none_or(|(activated_handle, ..)| activated_handle == pointer_target)
+        });
         let (handle, edge, dock_rect, hidden_rect, original_topmost) = activated.or(target)?;
+        Some(self.begin_expansion(
+            handle,
+            edge,
+            dock_rect,
+            hidden_rect,
+            original_topmost,
+            config,
+            monitors,
+            cursor,
+            pointer_target,
+        ))
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn begin_expansion(
+        &mut self,
+        handle: WindowHandle,
+        edge: Edge,
+        dock_rect: Rect,
+        hidden_rect: Rect,
+        original_topmost: bool,
+        config: &EdgeHideConfig,
+        monitors: &[Monitor],
+        cursor: Point,
+        pointer_expansion: bool,
+    ) -> EdgeHideCommand {
         let display_rect = match config.expand_position {
             ExpandPosition::Edge => dock_rect,
             ExpandPosition::Center => exposed_monitor_for_restore(dock_rect, edge, monitors)
@@ -1471,14 +1524,14 @@ impl EdgeHideController {
                 pointer_entered,
             },
         );
-        if target.is_some_and(|(pointer_target, ..)| pointer_target == handle) {
+        if pointer_expansion {
             self.pointer_expansion = Some(handle);
         }
-        Some(EdgeHideCommand::Restore {
+        EdgeHideCommand::Restore {
             handle,
             rect: display_rect,
             topmost: original_topmost,
-        })
+        }
     }
 
     /// Esc or a click outside a center-expanded window collapses it at once.
@@ -1558,15 +1611,7 @@ impl EdgeHideController {
         // They often steal the foreground while the pointer is being moved over
         // the capture surface. Keep the edge-hidden window expanded until a normal
         // foreground window is observed again.
-        let foreground_is_overlay = foreground.is_some_and(|window| {
-            // Clicking the desktop is a normal leave action. Its shell surface
-            // covers the monitor, but is not a temporary capture/game overlay.
-            let desktop = window.class_name.eq_ignore_ascii_case("Progman")
-                || window.class_name.eq_ignore_ascii_case("WorkerW");
-            !desktop
-                && (window.transient
-                    || is_fullscreen_surface(window.rect, monitors, window.maximized))
-        });
+        let foreground_is_overlay = foreground_is_overlay(foreground, monitors);
 
         let dock_rects = self.dock_rects.clone();
         let target = self.states.iter_mut().find_map(|(handle, state)| {
@@ -2021,16 +2066,25 @@ pub struct CollapsedWindow {
     pub original_topmost: bool,
 }
 
-fn is_candidate_window(window: &WindowInfo, config: &EdgeHideConfig) -> bool {
-    is_candidate_window_at(window, window.rect, config)
+fn is_candidate_window(window: &WindowInfo, config: &EdgeHideConfig, monitors: &[Monitor]) -> bool {
+    is_candidate_window_at(window, window.rect, config, monitors)
 }
 
-fn is_candidate_window_at(window: &WindowInfo, rect: Rect, config: &EdgeHideConfig) -> bool {
+fn is_candidate_window_at(
+    window: &WindowInfo,
+    rect: Rect,
+    config: &EdgeHideConfig,
+    monitors: &[Monitor],
+) -> bool {
     if window.transient
         || window.arranged
         || window.maximized
         || rect.width() < 120
         || rect.height() < 80
+        // Fullscreen surfaces (screenshot selection overlays such as
+        // Snipaste, borderless fullscreen apps) touch every edge by
+        // construction; docking them would suck the overlay off-screen.
+        || is_fullscreen_surface(rect, monitors, window.maximized)
     {
         return false;
     }
@@ -2176,6 +2230,20 @@ fn is_edge_exposed_for_rect(
                     && other.bounds.top <= monitor.bounds.bottom + ADJACENCY_TOLERANCE
             }
         }
+    })
+}
+
+/// Temporary and full-screen foreground surfaces (for example a screenshot
+/// selection overlay such as Snipaste) are not the user asking to interact
+/// with edge-hidden windows.
+fn foreground_is_overlay(foreground: Option<&WindowInfo>, monitors: &[Monitor]) -> bool {
+    foreground.is_some_and(|window| {
+        // Clicking the desktop is a normal leave action. Its shell surface
+        // covers the monitor, but is not a temporary capture/game overlay.
+        let desktop = window.class_name.eq_ignore_ascii_case("Progman")
+            || window.class_name.eq_ignore_ascii_case("WorkerW");
+        !desktop
+            && (window.transient || is_fullscreen_surface(window.rect, monitors, window.maximized))
     })
 }
 
@@ -2564,6 +2632,7 @@ mod tests {
                         &monitors,
                         foreground,
                         true,
+                        false,
                         &[target],
                         &mut |_, _| EdgeHideLiveState::Visible(hidden_rect),
                     )
@@ -2607,6 +2676,74 @@ mod tests {
         let restore = controller.restore_if_needed().unwrap();
         controller.command_succeeded(restore, EdgeHideLiveState::Visible(restore_rect), at(5000));
         assert_eq!(sample(&mut controller, 5001, true), 0);
+    }
+
+    #[test]
+    fn pointer_expansion_is_suppressed_during_drag_or_capture_overlay() {
+        let monitors = [monitor()];
+        let config = EdgeHideConfig::default();
+        let target = WindowHandle(42);
+        let restore_rect = Rect {
+            left: 0,
+            top: 100,
+            right: 400,
+            bottom: 500,
+        };
+        let hidden_rect = hidden_rect_for(restore_rect, monitors[0].work_area, Edge::Left, 4);
+        let collapsed = || EdgeHideState::Collapsed {
+            edge: Edge::Left,
+            restore_rect,
+            hidden_rect,
+            original_topmost: false,
+            was_foreground: false,
+        };
+        let pointer = Point { x: 1, y: 200 };
+        let mut controller = EdgeHideController::new();
+
+        // Cursor on the trigger strip, but expansion suppressed (dragging a
+        // screenshot selection): the window must stay collapsed.
+        controller.states.insert(target, collapsed());
+        assert!(controller
+            .handle_collapsed(
+                pointer,
+                &config,
+                &monitors,
+                None,
+                true,
+                true,
+                &[target],
+                &mut |_, _| EdgeHideLiveState::Visible(hidden_rect),
+            )
+            .is_none());
+        assert!(matches!(
+            controller.states.get(&target),
+            Some(EdgeHideState::Collapsed { .. })
+        ));
+
+        // Foreground activation still restores even while suppressed.
+        let foreground = window_with_handle(target, hidden_rect);
+        assert!(controller
+            .handle_collapsed(
+                pointer,
+                &config,
+                &monitors,
+                Some(&foreground),
+                true,
+                true,
+                &[target],
+                &mut |_, _| EdgeHideLiveState::Visible(hidden_rect),
+            )
+            .is_some());
+
+        // A fullscreen capture overlay counts as an overlay; the desktop
+        // shell surface does not.
+        let mut overlay = window_with_handle(WindowHandle(7), monitors[0].bounds);
+        overlay.process_name = "Snipaste.exe".to_string();
+        assert!(foreground_is_overlay(Some(&overlay), &monitors));
+        let mut desktop = window_with_handle(WindowHandle(8), monitors[0].bounds);
+        desktop.class_name = "Progman".to_string();
+        assert!(!foreground_is_overlay(Some(&desktop), &monitors));
+        assert!(!foreground_is_overlay(None, &monitors));
     }
 
     fn window_with_handle(handle: WindowHandle, rect: Rect) -> WindowInfo {
@@ -4589,7 +4726,23 @@ mod tests {
         });
         popup.transient = true;
 
-        assert!(!is_candidate_window(&popup, &config));
+        assert!(!is_candidate_window(&popup, &config, &[monitor()]));
+    }
+
+    #[test]
+    fn fullscreen_capture_overlays_are_never_edge_hide_candidates() {
+        let config = EdgeHideConfig::default();
+        let monitors = [monitor()];
+        // Snipaste-style capture window: covers the whole monitor, topmost,
+        // not maximized and not transient.
+        let mut overlay = window(monitors[0].bounds);
+        overlay.process_name = "Snipaste.exe".to_string();
+        overlay.topmost = true;
+        assert!(!is_candidate_window(&overlay, &config, &monitors));
+
+        // A normal window filling only the work area stays a candidate.
+        let work_area_window = window(monitors[0].work_area);
+        assert!(is_candidate_window(&work_area_window, &config, &monitors));
     }
 
     #[test]
@@ -4605,20 +4758,36 @@ mod tests {
         notification_center.class_name = "XamlExplorerHostIslandWindow_WASDK".to_string();
         notification_center.title.clear();
 
-        assert!(!is_candidate_window(&notification_center, &config));
+        assert!(!is_candidate_window(
+            &notification_center,
+            &config,
+            &[monitor()]
+        ));
 
         notification_center.process_name = "ShellExperienceHost.exe".to_string();
         notification_center.class_name = "Windows.UI.Core.CoreWindow".to_string();
-        assert!(!is_candidate_window(&notification_center, &config));
+        assert!(!is_candidate_window(
+            &notification_center,
+            &config,
+            &[monitor()]
+        ));
 
         notification_center.process_name = "explorer.exe".to_string();
         notification_center.class_name = "ApplicationFrameWindow".to_string();
         notification_center.title.clear();
-        assert!(!is_candidate_window(&notification_center, &config));
+        assert!(!is_candidate_window(
+            &notification_center,
+            &config,
+            &[monitor()]
+        ));
 
         notification_center.class_name = "CabinetWClass".to_string();
         notification_center.title = "Downloads".to_string();
-        assert!(is_candidate_window(&notification_center, &config));
+        assert!(is_candidate_window(
+            &notification_center,
+            &config,
+            &[monitor()]
+        ));
     }
 
     #[test]
@@ -5348,7 +5517,7 @@ mod tests {
         });
         snapped.arranged = true;
 
-        assert!(!is_candidate_window(&snapped, &config));
+        assert!(!is_candidate_window(&snapped, &config, &[monitor()]));
     }
 
     #[test]

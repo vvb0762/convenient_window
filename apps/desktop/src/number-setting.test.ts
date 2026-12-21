@@ -127,6 +127,7 @@ const fields: [string, number, number, number][] = [
   ["hotzones.0.actions.0.cooldownMs", 10, 5000, 500],
   ["edgeSize", 2, 48, 24],
   ["edgeHide.animationDurationMs", 80, 800, 400],
+  ["edgeHide.centerAnimationDurationMs", 80, 800, 400],
   ["edgeHide.topTriggerDistance", 8, 128, 80],
   ["edgeHide.topHoverDelayMs", 200, 2000, 1000],
   ["windowDrag.updateHz", 30, 240, 120],

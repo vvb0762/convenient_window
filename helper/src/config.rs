@@ -171,6 +171,8 @@ impl AppConfig {
         self.edge_hide.trigger_length_percent =
             self.edge_hide.trigger_length_percent.clamp(10, 100);
         self.edge_hide.animation_duration_ms = self.edge_hide.animation_duration_ms.clamp(80, 800);
+        self.edge_hide.center_animation_duration_ms =
+            self.edge_hide.center_animation_duration_ms.clamp(80, 800);
         self.edge_hide.top_trigger_distance = self.edge_hide.top_trigger_distance.clamp(8, 128);
         self.edge_hide.top_hover_delay_ms = self.edge_hide.top_hover_delay_ms.clamp(200, 2000);
         self.edge_hide.trigger_distance = self.edge_hide.trigger_distance.clamp(4, 96);
@@ -463,6 +465,7 @@ pub enum TriggerKind {
     Hover,
     LeftClick,
     RightClick,
+    MiddleClick,
     #[serde(alias = "wheel")]
     WheelUp,
     WheelDown,
@@ -807,6 +810,8 @@ pub struct EdgeHideConfig {
     pub animation_enabled: bool,
     #[serde(default = "default_animation_duration_ms")]
     pub animation_duration_ms: u64,
+    #[serde(default = "default_center_animation_duration_ms")]
+    pub center_animation_duration_ms: u64,
     #[serde(default = "default_top_trigger_distance")]
     pub top_trigger_distance: i32,
     #[serde(default = "default_top_hover_delay_ms")]
@@ -852,6 +857,7 @@ impl Default for EdgeHideConfig {
         Self {
             animation_enabled: true,
             animation_duration_ms: default_animation_duration_ms(),
+            center_animation_duration_ms: default_center_animation_duration_ms(),
             top_trigger_distance: default_top_trigger_distance(),
             top_hover_delay_ms: default_top_hover_delay_ms(),
             enabled: false,
@@ -935,6 +941,10 @@ fn default_hover_delay_ms() -> u64 {
 
 fn default_animation_duration_ms() -> u64 {
     160
+}
+
+fn default_center_animation_duration_ms() -> u64 {
+    240
 }
 
 fn default_top_trigger_distance() -> i32 {
@@ -1276,6 +1286,7 @@ mod tests {
     fn motion_options_keep_the_original_animation_default_and_clamp_custom_values() {
         let defaults = AppConfig::default();
         assert_eq!(defaults.edge_hide.animation_duration_ms, 160);
+        assert_eq!(defaults.edge_hide.center_animation_duration_ms, 240);
         assert_eq!(defaults.edge_hide.top_trigger_distance, 48);
         assert_eq!(defaults.edge_hide.top_hover_delay_ms, 600);
         assert_eq!(defaults.window_drag.update_hz, 120);
@@ -1284,13 +1295,16 @@ mod tests {
                 .unwrap();
         assert!(!old.edge_hide.animation_enabled);
         assert_eq!(old.edge_hide.animation_duration_ms, 160);
+        assert_eq!(old.edge_hide.center_animation_duration_ms, 240);
         let mut config = defaults;
         config.edge_hide.animation_duration_ms = 9999;
+        config.edge_hide.center_animation_duration_ms = 1;
         config.edge_hide.top_trigger_distance = 0;
         config.edge_hide.top_hover_delay_ms = 1;
         config.window_drag.update_hz = 9999;
         let normalized = config.normalized();
         assert_eq!(normalized.edge_hide.animation_duration_ms, 800);
+        assert_eq!(normalized.edge_hide.center_animation_duration_ms, 80);
         assert_eq!(normalized.edge_hide.top_trigger_distance, 8);
         assert_eq!(normalized.edge_hide.top_hover_delay_ms, 200);
         assert_eq!(normalized.window_drag.update_hz, 240);
@@ -1389,6 +1403,7 @@ mod tests {
             "pausedApps": config.paused_apps,
             "stripSize": config.edge_hide.strip_size,
             "expandPosition": config.edge_hide.expand_position,
+            "centerAnimationDurationMs": config.edge_hide.center_animation_duration_ms,
             "triggerLengthPercent": config.edge_hide.trigger_length_percent,
             "fullyHideStrip": config.edge_hide.fully_hide_strip,
             "edgeHidePreviewEnabled": config.edge_hide.show_preview,

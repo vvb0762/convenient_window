@@ -297,7 +297,16 @@ fn handle_button(state: &mut InputStore, button: Button, down: bool) {
                 );
             }
         }
-        MouseButton::Middle => state.state.middle_down = down,
+        MouseButton::Middle => {
+            state.state.middle_down = down;
+            if down {
+                state.state.middle_click_count = state.state.middle_click_count.saturating_add(1);
+                record_modifier_event(
+                    &mut state.state.middle_click_modifier_sequences,
+                    state.modifiers,
+                );
+            }
+        }
         MouseButton::X1 | MouseButton::X2 => return,
     }
 

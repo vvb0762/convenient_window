@@ -65,6 +65,11 @@ static RIGHT_CLICKS: Mutex<ClickSnapshot> = Mutex::new(ClickSnapshot {
     sequences: [0; 16],
     targets: [None; 16],
 });
+static MIDDLE_CLICKS: Mutex<ClickSnapshot> = Mutex::new(ClickSnapshot {
+    count: 0,
+    sequences: [0; 16],
+    targets: [None; 16],
+});
 fn record_click(clicks: &Mutex<ClickSnapshot>, modifiers: u8, target: isize) {
     if let Ok(mut snapshot) = clicks.lock() {
         let sequence = INPUT_EVENT_SEQUENCE.fetch_add(1, Ordering::Relaxed) + 1;
@@ -305,6 +310,10 @@ pub fn input_state() -> InputState {
         .lock()
         .map(|snapshot| *snapshot)
         .unwrap_or_default();
+    let middle = MIDDLE_CLICKS
+        .lock()
+        .map(|snapshot| *snapshot)
+        .unwrap_or_default();
     InputState {
         left_down: key_down(VK_LBUTTON),
         right_down: key_down(VK_RBUTTON),
@@ -314,14 +323,17 @@ pub fn input_state() -> InputState {
         modifiers: current_modifier_mask(),
         left_click_count: left.count,
         right_click_count: right.count,
+        middle_click_count: middle.count,
         wheel_delta: WHEEL_DELTA.load(Ordering::Relaxed),
         left_click_modifier_sequences: left.sequences,
         right_click_modifier_sequences: right.sequences,
+        middle_click_modifier_sequences: middle.sequences,
         wheel_modifier_sequences: std::array::from_fn(|index| {
             WHEEL_MODIFIER_SEQUENCES[index].load(Ordering::Acquire)
         }),
         left_click_targets: left.targets,
         right_click_targets: right.targets,
+        middle_click_targets: middle.targets,
     }
 }
 
@@ -388,6 +400,9 @@ unsafe extern "system" fn mouse_proc(code: i32, wparam: WPARAM, lparam: LPARAM) 
             }
             WM_RBUTTONDOWN => {
                 record_click(&RIGHT_CLICKS, modifiers, GetForegroundWindow().0 as isize);
+            }
+            WM_MBUTTONDOWN => {
+                record_click(&MIDDLE_CLICKS, modifiers, GetForegroundWindow().0 as isize);
             }
             WM_MOUSEWHEEL => {
                 record_modifier_event(&WHEEL_MODIFIER_SEQUENCES, modifiers);

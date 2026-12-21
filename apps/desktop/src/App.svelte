@@ -129,16 +129,16 @@
     "bottom-right": "Bottom-right corner", bottom: "Bottom edge", "bottom-left": "Bottom-left corner", left: "Left edge"
   };
   const triggerLabels: Record<TriggerKind, string> = {
-    hover: "悬停", "left-click": "左键", "right-click": "右键", "wheel-up": "滚轮上",
+    hover: "悬停", "left-click": "左键", "right-click": "右键", "middle-click": "中键", "wheel-up": "滚轮上",
     "wheel-down": "滚轮下", "slide-forward": "向下滑动", "slide-backward": "向上滑动"
   };
   const triggerLabelsEn: Record<TriggerKind, string> = {
-    hover: "Hover", "left-click": "Left click", "right-click": "Right click", "wheel-up": "Wheel up",
+    hover: "Hover", "left-click": "Left click", "right-click": "Right click", "middle-click": "Middle click", "wheel-up": "Wheel up",
     "wheel-down": "Wheel down", "slide-forward": "Slide down", "slide-backward": "Slide up"
   };
   const triggerGroups: { label: string; labelEn: string; items: TriggerKind[] }[] = [
     { label: "悬停", labelEn: "Hover", items: ["hover"] }, { label: "左键", labelEn: "Left", items: ["left-click"] },
-    { label: "右键", labelEn: "Right", items: ["right-click"] }, { label: "滚轮", labelEn: "Wheel", items: ["wheel-up", "wheel-down"] },
+    { label: "右键", labelEn: "Right", items: ["right-click"] }, { label: "中键", labelEn: "Middle", items: ["middle-click"] }, { label: "滚轮", labelEn: "Wheel", items: ["wheel-up", "wheel-down"] },
     { label: "滑动", labelEn: "Slide", items: ["slide-forward", "slide-backward"] }
   ];
   const actionPresets: ActionPreset[] = [
@@ -1830,6 +1830,7 @@
                 <section class="tuning-section edge-motion-settings"><div class="tuning-heading"><h3>{ui("animationSpeed")}</h3><p>{ui("edgeAnimationDurationHint")}</p></div>
                 <div class="motion-presets"><button class:active={settings.edgeHide.animationDurationMs === 160} aria-pressed={settings.edgeHide.animationDurationMs === 160} disabled={!settings.edgeHide.animationEnabled} on:click={() => { settings.edgeHide.animationDurationMs = 160; persist(); }} type="button"><strong>{ui("animationCurrent")}</strong><small>160 ms</small></button><button class:active={settings.edgeHide.animationDurationMs === 260} aria-pressed={settings.edgeHide.animationDurationMs === 260} disabled={!settings.edgeHide.animationEnabled} on:click={() => { settings.edgeHide.animationDurationMs = 260; persist(); }} type="button"><strong>{ui("animationGentle")}</strong><small>260 ms</small></button><button class:active={settings.edgeHide.animationDurationMs === 400} aria-pressed={settings.edgeHide.animationDurationMs === 400} disabled={!settings.edgeHide.animationEnabled} on:click={() => { settings.edgeHide.animationDurationMs = 400; persist(); }} type="button"><strong>{ui("animationSlow")}</strong><small>400 ms</small></button></div>
                 <div class="form-grid single"><label><span>{ui("customDuration")}</span><div><input aria-label={ui("edgeAnimationDuration")} use:numberSetting={{ value: settings.edgeHide.animationDurationMs, onChange: (value) => { settings.edgeHide.animationDurationMs = value; persist(); } }} disabled={!settings.edgeHide.animationEnabled} min="80" max="800" type="number" /><em>ms</em></div></label></div>
+                <div class="form-grid single"><label><span>{ui("centerAnimationDuration")}</span><div><input aria-label={ui("centerAnimationDuration")} title={ui("centerAnimationDurationHint")} use:numberSetting={{ value: settings.edgeHide.centerAnimationDurationMs, onChange: (value) => { settings.edgeHide.centerAnimationDurationMs = value; persist(); } }} disabled={!settings.edgeHide.animationEnabled || settings.edgeHide.expandPosition !== "center"} min="80" max="800" type="number" /><em>ms</em></div></label></div>
                 </section>
                 <div class="tuning-section top-edge-intent"><div class="tuning-heading"><div><h3>{ui("topEdgeIntent")}</h3><p>{ui("topEdgeIntentHint")}</p></div></div><div class="form-grid"><label><span>{ui("topEdgeDistance")}</span><div><input aria-label={ui("topEdgeDistance")} use:numberSetting={{ value: settings.edgeHide.topTriggerDistance, onChange: (value) => { settings.edgeHide.topTriggerDistance = value; persist(); } }} min="8" max="128" type="number" /><em>px</em></div></label><label><span>{ui("topEdgeDwell")}</span><div><input aria-label={ui("topEdgeDwell")} use:numberSetting={{ value: settings.edgeHide.topHoverDelayMs, onChange: (value) => { settings.edgeHide.topHoverDelayMs = value; persist(); } }} min="200" max="2000" type="number" /><em>ms</em></div></label></div></div>
                 <section class="tuning-section side-edge-tuning"><div class="tuning-heading"><h3>{ui("sideEdgeTuning")}</h3><p>{ui("sideTriggerHint")}</p></div><div class="form-grid">
