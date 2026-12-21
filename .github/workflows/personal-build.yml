@@ -1,0 +1,66 @@
+name: Personal portable build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [personal]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: personal-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.14.0
+          cache: npm
+          cache-dependency-path: apps/desktop/package-lock.json
+
+      - name: Install pinned Rust toolchains
+        shell: pwsh
+        run: |
+          rustup toolchain install 1.96.0-x86_64-pc-windows-gnullvm --profile minimal --component rustfmt
+          rustup toolchain install 1.96.0-x86_64-pc-windows-msvc --profile minimal --component rustfmt
+
+      - name: Frontend, helper, Tauri, and portable gates
+        shell: pwsh
+        run: npm run desktop:build:portable
+
+      - name: Verify native taskbar ownership and legacy handoff without Explorer injection
+        shell: pwsh
+        run: ./helper/native/tests/run-native-test.ps1
+
+      - name: Verify helper lock contention and recovery
+        shell: pwsh
+        run: node scripts/helper-instance-smoke.mjs apps/desktop/src-tauri/resources/helper/magic-corners-helper.exe
+
+      - name: Verify helper owner monitoring and stop notification
+        shell: pwsh
+        run: ./scripts/helper-owner-smoke.ps1 -HelperPath apps/desktop/src-tauri/resources/helper/magic-corners-helper.exe
+
+      - name: Verify isolated portable runtime
+        shell: pwsh
+        run: |
+          npm run desktop:runtime-smoke
+          npm run desktop:runtime-conflict-smoke
+          npm run desktop:runtime-force-kill-smoke
+
+      - name: Preserve the portable build
+        uses: actions/upload-artifact@v4
+        with:
+          name: convenient-window-personal-portable
+          path: |
+            artifacts/*-portable.zip
+            artifacts/artifact-manifest.json
+            artifacts/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 14
